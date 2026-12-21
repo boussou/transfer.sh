@@ -489,7 +489,7 @@ section[id] {
 }
 
 .upload-card {
-  max-width: 780px;
+  max-width: 640px;
   margin: 30px auto 0;
   text-align: left;
 }
@@ -589,10 +589,14 @@ section[id] {
   user-select: none;
 }
 
-/* Upload drop zone (glued below the terminal code in the hero card) */
+/* Upload drop zone: the whole window body below the title bar */
 .upload-zone {
-  padding: 18px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.18);
+  padding: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  /* The window body is square; the drop frame fills it */
+  aspect-ratio: 1 / 1;
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   line-height: 1.75;
@@ -602,7 +606,7 @@ section[id] {
 
 @media (min-width: 640px) {
   .upload-zone {
-    padding: 20px 22px;
+    padding: 12px;
     font-size: 0.875rem;
   }
 }
@@ -611,16 +615,44 @@ section[id] {
   color: var(--terminal-link);
 }
 
+.upload-zone .drop-hint {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  border: 2px dashed rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: 1.05rem;
+  text-align: center;
+  color: var(--terminal-muted);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.upload-zone .drop-hint svg {
+  width: 30px;
+  height: 30px;
+  color: var(--terminal-accent);
+}
+
+.upload-zone:hover .drop-hint,
+.upload-zone:focus-visible .drop-hint {
+  color: var(--terminal-text);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.upload-zone.dragged .drop-hint {
+  color: var(--terminal-text);
+  border-color: var(--terminal-accent);
+}
+
 .upload-zone .code-title {
   display: block;
   color: var(--terminal-accent);
   margin-bottom: 6px;
-}
-
-.upload-zone .browse {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
 }
 
 .upload-zone.dragged,

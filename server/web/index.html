@@ -48,7 +48,7 @@
     <div class="lang-bar">
         <div class="container">
             <div class="lang-switcher" role="group" aria-label="Language">
-                <a href="?lang=en" hreflang="en" title="English" aria-label="English"{{if eq .Lang "en"}} class="active"{{end}}>🇬🇧</a>
+                <a href="?lang=en" hreflang="en" title="English" aria-label="English"{{if eq .Lang "en"}} class="active"{{end}}>🇺🇸</a>
                 <a href="?lang=fr" hreflang="fr" title="Français" aria-label="Français"{{if eq .Lang "fr"}} class="active"{{end}}>🇫🇷</a>
                 <a href="?lang=es" hreflang="es" title="Español" aria-label="Español"{{if eq .Lang "es"}} class="active"{{end}}>🇪🇸</a>
                 <a href="?lang=de" hreflang="de" title="Deutsch" aria-label="Deutsch"{{if eq .Lang "de"}} class="active"{{end}}>🇩🇪</a>
@@ -75,18 +75,11 @@
                     <div class="terminal-bar" aria-hidden="true">
                         <span class="dot"></span><span class="dot"></span><span class="dot"></span>
                     </div>
-                    <div id="terminal" class="terminal-body"><span class="code-title">{{.T.Tr "index.code_upload_curl"}}</span>
-<span class="prompt">$</span> curl --upload-file ./hello.txt {{.WebAddress}}hello.txt
-{{.WebAddress}}{{.SampleToken}}/hello.txt
-
-<span class="code-title">{{.T.Tr "index.code_shell_function"}}</span>
-<span class="prompt">$</span> transfer hello.txt
-##################################################### 100.0%
-{{.WebAddress}}{{.SampleToken2}}/hello.txt
-                    </div>
-                    <div id="web" class="upload-zone">
-                        <span class="code-title">{{.T.Tr "index.code_upload_web"}}</span>
-                        {{.T.Tr "index.drag_files"}} <a class="browse" href="#">{{.T.Tr "index.click_browse"}}</a>
+                    <div id="web" class="upload-zone" role="button" tabindex="0">
+                        <span class="drop-hint">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                            {{.T.Tr "index.drop_hint"}}
+                        </span>
                         <input type="file" multiple="multiple" hidden>
                         <ul class="queue">
                         </ul>
@@ -128,6 +121,31 @@
     </script>
 
     <script src="/scripts/main.js"></script>
+
+    <script>
+        // Clicking anywhere in the upload window (or pressing Enter/Space on
+        // it) opens the file dialog; links and buttons inside keep their own
+        // behavior.
+        (function () {
+            var zone = document.getElementById("web");
+            if (!zone) {
+                return;
+            }
+            function openPicker(event) {
+                if (event.target.closest("a, button, input")) {
+                    return;
+                }
+                zone.querySelector("input[type=file]").click();
+            }
+            zone.addEventListener("click", openPicker);
+            zone.addEventListener("keydown", function (event) {
+                if (event.key === "Enter" || event.key === " " || event.key === "Spacebar") {
+                    event.preventDefault();
+                    openPicker(event);
+                }
+            });
+        })();
+    </script>
 
 </body>
 

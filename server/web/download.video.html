@@ -97,12 +97,16 @@
                         box from the video's intrinsic pixel size, so a vertical
                         clip (e.g. 1080x1920) renders a ~1920px-tall hero on
                         narrow screens. "fluid" makes the player width follow the
-                        container and its height track the real aspect ratio. */}}
+                        container and its height track the real aspect ratio.
+                        loop: previews start over at the end; the bare attribute
+                        keeps the plain <video> looping even if video.js fails
+                        to load. */}}
                         <video id="video-player"
                                class="video-js vjs-default-skin"
                                controls
                                preload="auto"
-                               data-setup='{"fluid": true}'>
+                               loop
+                               data-setup='{"fluid": true, "loop": true}'>
                             <source src="{{.URL}}" type="{{.ContentType}}"></source>
                         </video>
                     </div>
@@ -174,37 +178,71 @@
     <script src="/scripts/main.js"></script>
 
     <script>
-        // Never render the player taller than the source video: video.js
-        // "fluid" sizing scales the height by the aspect ratio, which
-        // blows vertical clips up beyond their intrinsic size. Once the
-        // metadata is known, cap the box at the video's own height (and
-        // center it); horizontal videos are left untouched.
+        // Player hygiene, kept in one scope so the two pieces can share
+        // state:
+        //
+        // 1. Vertical-clip cap. Never render the player taller than the
+        //    source video: video.js "fluid" sizing scales the height by
+        //    the aspect ratio, which blows vertical clips up beyond their
+        //    intrinsic size. Once the metadata is known, cap the box at
+        //    the video's own height (and center it); horizontal videos are
+        //    left untouched. The cap stands down while the player is
+        //    fullscreen (its inline !important overrides would fight the
+        //    fullscreen stylesheet) and comes back when the player exits.
+        //
+        // 2. Mobile first-tap fullscreen. Browsers only allow entering
+        //    fullscreen from inside a user gesture, so the video cannot
+        //    open fullscreen on its own when the page loads. On
+        //    touch-primary devices the first tap on the player instead
+        //    enters fullscreen and starts playback - the closest
+        //    achievable approximation of "fullscreen by default". It is
+        //    one-shot: afterwards (e.g. after the user leaves fullscreen)
+        //    the player behaves normally again.
         (function () {
             var video = document.getElementById("video-player");
-            if (!video) {
+            if (!video || !window.videojs) {
                 return;
             }
+            // Initialize the player here instead of waiting for video.js's
+            // auto-setup scan: we need the instance (and its element)
+            // right away. videojs() builds the same player the scan would
+            // (the data-setup options are read from the tag), and the scan
+            // then skips the element because it already has a player.
+            var vjsPlayer = window.videojs("video-player");
+            var playerBox = vjsPlayer.el();
+
+            function isFullscreen() {
+                return playerBox.classList.contains("vjs-fullscreen");
+            }
+
+            /* --- vertical-clip height cap --- */
             function applyCap() {
-                var player = video.closest(".video-js");
-                if (!player) {
+                if (isFullscreen()) {
                     return;
                 }
                 var cap = video.videoHeight;
                 if (!cap) {
                     return;
                 }
-                if (player.offsetHeight > cap) {
-                    player.style.maxWidth =
+                if (playerBox.offsetHeight > cap) {
+                    playerBox.style.maxWidth =
                         Math.round(cap * video.videoWidth / cap) + "px";
                     // Fluid sizing pads the box by the aspect ratio as a
                     // percentage of the parent width; pin both axes in px
                     // (important: video.js re-asserts the fluid padding) so
                     // a vertical clip never renders taller than its source.
-                    player.style.setProperty("padding-top", cap + "px", "important");
-                    player.style.setProperty("padding-bottom", "0px", "important");
-                    player.style.marginInline = "auto";
+                    playerBox.style.setProperty("padding-top", cap + "px", "important");
+                    playerBox.style.setProperty("padding-bottom", "0px", "important");
+                    playerBox.style.marginInline = "auto";
                 }
             }
+            function clearCap() {
+                playerBox.style.removeProperty("max-width");
+                playerBox.style.removeProperty("padding-top");
+                playerBox.style.removeProperty("padding-bottom");
+                playerBox.style.removeProperty("margin-inline");
+            }
+
             // video.js lays out the fluid box and loads metadata after this
             // script parses, so retry at every point where the geometry can
             // have settled.
@@ -213,6 +251,115 @@
             }
             video.addEventListener("loadedmetadata", applyCap);
             window.addEventListener("load", applyCap);
+
+            // video.js toggles the vjs-fullscreen class on the player box
+            // for both fullscreen flavors (element fullscreen on
+            // Android/desktop, native fullscreen on iOS), so the class is
+            // the reliable signal for either.
+            if (window.MutationObserver) {
+                var wasFullscreen = isFullscreen();
+                new MutationObserver(function () {
+                    var nowFullscreen = isFullscreen();
+                    if (nowFullscreen === wasFullscreen) {
+                        return;
+                    }
+                    wasFullscreen = nowFullscreen;
+                    if (nowFullscreen) {
+                        clearCap();
+                    } else {
+                        // video.js re-asserts its fluid padding when
+                        // leaving fullscreen; re-cap now and once more on
+                        // the next frame so the geometry has settled.
+                        applyCap();
+                        if (window.requestAnimationFrame) {
+                            window.requestAnimationFrame(applyCap);
+                        }
+                    }
+                }).observe(playerBox, { attributes: true, attributeFilter: ["class"] });
+            }
+
+            /* --- mobile first-tap fullscreen --- */
+            // Touch-primary input means phone/tablet; desktops with a
+            // touchscreen keep their fine primary pointer and are skipped.
+            //
+            // The trigger is touchend rather than click: video.js
+            // suppresses native clicks on touch devices (it
+            // preventDefaults touchend and re-emits its own "tap"
+            // gesture), so a click listener would never fire on a phone.
+            // touchend still carries user activation - enough for both
+            // playback and requestFullscreen.
+            var touchPrimary = window.matchMedia &&
+                window.matchMedia("(pointer: coarse)").matches;
+            if (!touchPrimary) {
+                return;
+            }
+            var touchSeen = false;  // a touch started on the player
+            var touchMoved = false; // the gesture traveled far enough to be a scroll
+            var handled = false;    // the first interaction already happened
+            var startX = 0;
+            var startY = 0;
+
+            function onFirstInteraction() {
+                if (handled) {
+                    return;
+                }
+                handled = true;
+                playerBox.removeEventListener("touchend", onTouchEnd);
+                playerBox.removeEventListener("click", onFirstInteraction);
+                if (vjsPlayer.isFullscreen()) {
+                    return;
+                }
+                // Start playback first so both fullscreen flavors (element
+                // fullscreen on Android, the native player on iOS) open
+                // with the video running. Both calls return promises that
+                // can reject harmlessly (e.g. a duplicate fullscreen
+                // request), so swallow the errors - the player controls
+                // still work either way.
+                var playback = vjsPlayer.play();
+                if (playback && playback.catch) {
+                    playback.catch(function () {});
+                }
+                var fullscreen = vjsPlayer.requestFullscreen();
+                if (fullscreen && fullscreen.catch) {
+                    fullscreen.catch(function () {});
+                }
+            }
+
+            function onTouchEnd(e) {
+                // A scroll gesture that began on the player must not
+                // trigger fullscreen; only a stationary tap counts.
+                if (touchSeen && !touchMoved && e.touches.length === 0) {
+                    onFirstInteraction();
+                }
+                touchSeen = false;
+            }
+
+            playerBox.addEventListener("touchstart", function (e) {
+                if (e.touches.length !== 1) {
+                    return;
+                }
+                touchSeen = true;
+                touchMoved = false;
+                startX = e.touches[0].pageX;
+                startY = e.touches[0].pageY;
+            }, { passive: true });
+
+            playerBox.addEventListener("touchmove", function (e) {
+                if (!touchSeen || e.touches.length !== 1) {
+                    return;
+                }
+                var dx = e.touches[0].pageX - startX;
+                var dy = e.touches[0].pageY - startY;
+                if (Math.sqrt(dx * dx + dy * dy) > 10) {
+                    touchMoved = true;
+                }
+            }, { passive: true });
+
+            playerBox.addEventListener("touchend", onTouchEnd, { passive: true });
+
+            // Fallback for interaction paths that produce no touch events
+            // (e.g. assistive technology); the first one to fire wins.
+            playerBox.addEventListener("click", onFirstInteraction);
         })();
     </script>
 

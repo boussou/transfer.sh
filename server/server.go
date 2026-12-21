@@ -493,6 +493,10 @@ func (s *Server) Run() {
 
 	r.HandleFunc("/health.html", healthHandler).Methods("GET")
 	r.HandleFunc("/", s.viewHandler).Methods("GET")
+	// The "learn more" page: navigation + the content sections that used to
+	// sit below the hero of the index page. Registered before the variable
+	// token/filename routes so this static path always wins over them.
+	r.HandleFunc("/more", s.moreHandler).Methods("GET")
 
 	r.HandleFunc("/({files:.*}).zip", s.zipHandler).Methods("GET")
 	r.HandleFunc("/({files:.*}).tar", s.tarHandler).Methods("GET")

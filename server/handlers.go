@@ -417,12 +417,27 @@ func (s *Server) previewHandler(w http.ResponseWriter, r *http.Request) {
 
 }
 
-// this handler will output html or text, depending on the
-// support of the client (Accept header).
+// viewData is the data passed to the web templates rendered for the index
+// and "learn more" pages.
+type viewData struct {
+	Hostname      string
+	WebAddress    string
+	EmailContact  string
+	GAKey         string
+	UserVoiceKey  string
+	PurgeTime     string
+	MaxUploadSize string
+	SampleToken   string
+	SampleToken2  string
+	Lang          string
+	Dir           string
+	T             Translator
+}
 
-func (s *Server) viewHandler(w http.ResponseWriter, r *http.Request) {
-	// vars := mux.Vars(r)
-
+// prepareViewData resolves the language for the request (remembering an
+// explicit ?lang= choice in a cookie) and assembles the data shared by the
+// index and more page templates.
+func (s *Server) prepareViewData(w http.ResponseWriter, r *http.Request) viewData {
 	hostname := getURL(r, s.proxyPort).Host
 	webAddress := resolveWebAddress(r, s.proxyPath, s.proxyPort)
 
@@ -442,33 +457,27 @@ func (s *Server) viewHandler(w http.ResponseWriter, r *http.Request) {
 		purgeTime = formatDurationDays(s.purgeDays)
 	}
 
-	data := struct {
-		Hostname      string
-		WebAddress    string
-		EmailContact  string
-		GAKey         string
-		UserVoiceKey  string
-		PurgeTime     string
-		MaxUploadSize string
-		SampleToken   string
-		SampleToken2  string
-		Lang          string
-		Dir           string
-		T             Translator
-	}{
-		hostname,
-		webAddress,
-		s.emailContact,
-		s.gaKey,
-		s.userVoiceKey,
-		purgeTime,
-		maxUploadSize,
-		token(s.randomTokenLength),
-		token(s.randomTokenLength),
-		tr.Lang,
-		tr.Dir,
-		tr,
+	return viewData{
+		Hostname:      hostname,
+		WebAddress:    webAddress,
+		EmailContact:  s.emailContact,
+		GAKey:         s.gaKey,
+		UserVoiceKey:  s.userVoiceKey,
+		PurgeTime:     purgeTime,
+		MaxUploadSize: maxUploadSize,
+		SampleToken:   token(s.randomTokenLength),
+		SampleToken2:  token(s.randomTokenLength),
+		Lang:          tr.Lang,
+		Dir:           tr.Dir,
+		T:             tr,
 	}
+}
+
+// this handler will output html or text, depending on the
+// support of the client (Accept header).
+
+func (s *Server) viewHandler(w http.ResponseWriter, r *http.Request) {
+	data := s.prepareViewData(w, r)
 
 	w.Header().Set("Vary", "Accept, Accept-Language")
 	if acceptsHTML(r.Header) {
@@ -481,6 +490,20 @@ func (s *Server) viewHandler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+	}
+}
+
+// moreHandler serves the page the "learn more" button on the index links
+// to: the site navigation and the content sections that used to sit below
+// the hero of the index page. It always renders HTML; there is no text
+// variant of this page.
+func (s *Server) moreHandler(w http.ResponseWriter, r *http.Request) {
+	data := s.prepareViewData(w, r)
+
+	w.Header().Set("Vary", "Accept-Language")
+	if err := htmlTemplates.ExecuteTemplate(w, "more.html", data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
 	}
 }
 

@@ -199,7 +199,7 @@ func newIndexSet(t *testing.T, before func(*htmlTemplate.Template)) *htmlTemplat
 	return html
 }
 
-func renderIndex(t *testing.T, lang string) string {
+func renderTemplate(t *testing.T, name, lang string) string {
 	t.Helper()
 
 	html := newIndexSet(t, nil)
@@ -216,11 +216,21 @@ func renderIndex(t *testing.T, lang string) string {
 	}
 
 	var buf bytes.Buffer
-	if err := html.ExecuteTemplate(&buf, "index.html", data); err != nil {
+	if err := html.ExecuteTemplate(&buf, name, data); err != nil {
 		t.Fatal(err)
 	}
 
 	return buf.String()
+}
+
+func renderIndex(t *testing.T, lang string) string {
+	t.Helper()
+	return renderTemplate(t, "index.html", lang)
+}
+
+func renderMore(t *testing.T, lang string) string {
+	t.Helper()
+	return renderTemplate(t, "more.html", lang)
 }
 
 func TestIndexTemplateLocalized(t *testing.T) {
@@ -229,8 +239,8 @@ func TestIndexTemplateLocalized(t *testing.T) {
 	for _, want := range []string{
 		`lang="fr"`,
 		"Partage de fichiers facile en ligne de commande",
-		"accueil",
 		"en savoir plus",
+		`href="/more"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("French index page missing %q", want)
@@ -239,6 +249,52 @@ func TestIndexTemplateLocalized(t *testing.T) {
 
 	if strings.Contains(body, "Easy file sharing from the command line") {
 		t.Error("English text leaked into the French index page")
+	}
+
+	// The navigation and the content sections live on the /more page now;
+	// the index keeps only the hero and the language switcher.
+	for _, moved := range []string{
+		`id="navigation"`,
+		`id="features"`,
+		`id="samples"`,
+		`id="reviews"`,
+		`id="contact"`,
+		"<footer",
+	} {
+		if strings.Contains(body, moved) {
+			t.Errorf("index page still contains moved content %q", moved)
+		}
+	}
+}
+
+// TestMoreTemplateLocalized verifies the "learn more" page carries the
+// navigation and the content sections moved off the index page, in the
+// requested language, and no longer contains the hero.
+func TestMoreTemplateLocalized(t *testing.T) {
+	body := renderMore(t, "fr")
+
+	for _, want := range []string{
+		`lang="fr"`,
+		"accueil", // nav.home
+		// html/template escapes the apostrophe, so the samples title
+		// renders as "Exemples d&#39;utilisation".
+		"Exemples d&#39;utilisation",      // index.samples_title
+		"Conçu pour la ligne de commande", // index.feature_shell
+		`class="lang-switcher"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("French more page missing %q", want)
+		}
+	}
+
+	for _, hero := range []string{
+		`id="home"`,
+		`id="from-terminal"`,
+		`id="terminal"`,
+	} {
+		if strings.Contains(body, hero) {
+			t.Errorf("more page still contains hero content %q", hero)
+		}
 	}
 }
 
@@ -351,6 +407,37 @@ func TestViewHandlerLocalized(t *testing.T) {
 
 	if body := w.Body.String(); !strings.Contains(body, "gemacht mit <3 von DutchCoders") {
 		t.Error("German text index missing its footer line")
+	}
+}
+
+// TestMoreHandlerLocalized verifies the handler behind the "learn more"
+// button renders the more page in the requested language.
+func TestMoreHandlerLocalized(t *testing.T) {
+	ensureGlobalTemplates(t)
+
+	srvr := &Server{proxyPort: "8080", randomTokenLength: 8}
+
+	req := httptest.NewRequest("GET", "http://example.com/more", nil)
+	req.Header.Set("Accept", "text/html")
+	req.Header.Set("Accept-Language", "fr-FR,fr;q=0.9")
+
+	w := httptest.NewRecorder()
+	srvr.moreHandler(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+
+	body := w.Body.String()
+	if !strings.Contains(body, "accueil") {
+		t.Error("French more page missing the navigation")
+	}
+	if !strings.Contains(body, "Exemples d&#39;utilisation") {
+		t.Error("French more page missing the samples title")
+	}
+
+	if vary := w.Header().Get("Vary"); !strings.Contains(vary, "Accept-Language") {
+		t.Errorf("Vary = %q, want it to mention Accept-Language", vary)
 	}
 }
 

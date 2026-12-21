@@ -532,6 +532,10 @@ func (s *Server) Run() {
 		}
 
 		match = match || (u.Path != r.URL.Path)
+		// Switching language from a preview page (?lang=xx) keeps the same
+		// path, so without this the referer rule would reject the preview
+		// and the request would fall through to the download handler.
+		match = match || r.URL.Query().Has("lang")
 		return
 	}).Methods("GET")
 

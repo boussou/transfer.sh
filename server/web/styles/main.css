@@ -309,12 +309,10 @@ code, kbd, pre {
   height: 16px;
 }
 
-/* Mobile: brand + toggle share the first row, nav wraps below */
+/* Desktop-only: on phones the links wrap into a second row that adds
+   nothing but height, so the header stays a single brand + toggle row. */
 .site-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  flex-basis: 100%;
+  display: none;
 }
 
 .site-nav a {
@@ -333,7 +331,9 @@ code, kbd, pre {
 
 @media (min-width: 960px) {
   .site-nav {
-    flex-basis: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
     margin-inline-start: auto;
     /* Keep the nav links clear of the fork-me ribbon, which owns the
        top-right corner of the document. Above ~1440px the centered
@@ -359,8 +359,17 @@ code, kbd, pre {
   display: grid;
   place-items: center;
   cursor: pointer;
+  /* Phones: the nav is hidden, so the toggle takes the right edge */
+  margin-inline-start: auto;
   transition: color 0.15s ease, border-color 0.15s ease,
     background-color 0.15s ease;
+}
+
+@media (min-width: 960px) {
+  /* Desktop keeps the toggle beside the brand; the nav owns the edge */
+  .theme-toggle {
+    margin-inline-start: 0;
+  }
 }
 
 .theme-toggle:hover {

@@ -173,6 +173,49 @@
 
     <script src="/scripts/main.js"></script>
 
+    <script>
+        // Never render the player taller than the source video: video.js
+        // "fluid" sizing scales the height by the aspect ratio, which
+        // blows vertical clips up beyond their intrinsic size. Once the
+        // metadata is known, cap the box at the video's own height (and
+        // center it); horizontal videos are left untouched.
+        (function () {
+            var video = document.getElementById("video-player");
+            if (!video) {
+                return;
+            }
+            function applyCap() {
+                var player = video.closest(".video-js");
+                if (!player) {
+                    return;
+                }
+                var cap = video.videoHeight;
+                if (!cap) {
+                    return;
+                }
+                if (player.offsetHeight > cap) {
+                    player.style.maxWidth =
+                        Math.round(cap * video.videoWidth / cap) + "px";
+                    // Fluid sizing pads the box by the aspect ratio as a
+                    // percentage of the parent width; pin both axes in px
+                    // (important: video.js re-asserts the fluid padding) so
+                    // a vertical clip never renders taller than its source.
+                    player.style.setProperty("padding-top", cap + "px", "important");
+                    player.style.setProperty("padding-bottom", "0px", "important");
+                    player.style.marginInline = "auto";
+                }
+            }
+            // video.js lays out the fluid box and loads metadata after this
+            // script parses, so retry at every point where the geometry can
+            // have settled.
+            if (video.readyState >= 1) {
+                applyCap();
+            }
+            video.addEventListener("loadedmetadata", applyCap);
+            window.addEventListener("load", applyCap);
+        })();
+    </script>
+
 </body>
 
 </html>

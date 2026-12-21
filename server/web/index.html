@@ -38,6 +38,16 @@
         }
         .lang-switcher a:hover, .lang-switcher a:focus { opacity: 1; filter: none; }
         .lang-switcher a.active { opacity: 1; filter: none; }
+        /* The service name (DNS name) sits below the hero, in a monospace
+           hostname style echoing the old nav branding. */
+        .service-name {
+            text-align: center;
+            font-family: "Droid Sans Mono", monospace;
+            font-size: 28px;
+            font-weight: 100;
+            color: #36535a;
+            margin: 25px 0;
+        }
         /* Hero box: wider than the module's col-md-8 (66.7%) on desktop;
            below 992px it stays full width (col-xs-12). */
         @media (min-width: 992px) {
@@ -82,13 +92,6 @@
     }
 </script>
 
-    <div id="navigation">
-        <div class="wrapper">
-            <a href="/">
-                <h1>{{.Hostname}}</h1>
-            </a>
-        </div>
-    </div>
     <div class="lang-bar">
         <div class="wrapper">
             <div class="lang-switcher" role="group" aria-label="Language">
@@ -147,6 +150,8 @@
                     </div>
                 </div>
             </div>
+
+            <h1 class="service-name">{{.Hostname}}</h1>
 
             <div>
                 <a href="/more" class="btn-cta btn-home">{{.T.Tr "index.learn_more"}}</a>

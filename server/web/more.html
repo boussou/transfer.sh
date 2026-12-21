@@ -13,6 +13,10 @@
     <meta name="description" content="{{.T.Tr "meta.tagline"}}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
+        /* Page background: pure white reads as too strong against the
+           dark-blue/teal palette; this soft muted teal-gray (≈ #ced9d9)
+           calms it down while staying in the same cool family. */
+        html body { background-color: hsl(180 12% 83% / 1); }
         /* Translated nav labels (e.g. French) can be longer than the
            module default max-width of 400px; let them fit on one line.
            Higher specificity than the module's '#navigation ul' rule. */

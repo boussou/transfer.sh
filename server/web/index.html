@@ -38,6 +38,19 @@
         }
         .lang-switcher a:hover, .lang-switcher a:focus { opacity: 1; filter: none; }
         .lang-switcher a.active { opacity: 1; filter: none; }
+        /* Hero box: wider than the module's col-md-8 (66.7%) on desktop;
+           below 992px it stays full width (col-xs-12). */
+        @media (min-width: 992px) {
+            #from-terminal {
+                float: none;
+                width: 80%;
+                margin-left: auto;
+                margin-right: auto;
+            }
+        }
+        /* A bit taller: extra breathing room in the drag-and-drop area
+           (the module sets padding-bottom: 50px on #web). */
+        #from-terminal #web { padding-bottom: 70px; }
     </style>
     <!-- Place favicon.ico and apple-touch-icon.png in the root directory -->
     <link rel="stylesheet" href="styles/main.css">

@@ -251,10 +251,15 @@ func TestIndexTemplateLocalized(t *testing.T) {
 		t.Error("English text leaked into the French index page")
 	}
 
-	// The navigation and the content sections live on the /more page now;
-	// the index keeps only the hero and the language switcher.
+	// The index keeps the branding header (the service's DNS name) and the
+	// hero; the nav menu and the content sections live on the /more page.
+	if !strings.Contains(body, `<h1>localhost</h1>`) {
+		t.Error("index page missing the hostname branding header")
+	}
+	if strings.Contains(body, `<ul class="hidden-xs">`) {
+		t.Error("index page still contains the nav menu")
+	}
 	for _, moved := range []string{
-		`id="navigation"`,
 		`id="features"`,
 		`id="samples"`,
 		`id="reviews"`,

@@ -90,5 +90,6 @@
   "js.uploading": "جارٍ الرفع... ",
   "js.error_prefix": "خطأ (",
   "js.error_deletion_suffix": ") أثناء حذف الملف",
-  "js.error_upload_suffix": ") أثناء رفع الملف: "
+  "js.error_upload_suffix": ") أثناء رفع الملف: ",
+  "theme.toggle": "تبديل السمة"
 }

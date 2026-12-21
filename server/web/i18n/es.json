@@ -90,5 +90,6 @@
   "js.uploading": "Subiendo... ",
   "js.error_prefix": "Error (",
   "js.error_deletion_suffix": ") durante la eliminación del archivo",
-  "js.error_upload_suffix": ") durante la subida del archivo: "
+  "js.error_upload_suffix": ") durante la subida del archivo: ",
+  "theme.toggle": "Cambiar tema"
 }

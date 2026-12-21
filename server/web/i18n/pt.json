@@ -90,5 +90,6 @@
   "js.uploading": "Enviando... ",
   "js.error_prefix": "Erro (",
   "js.error_deletion_suffix": ") durante a exclusão do arquivo",
-  "js.error_upload_suffix": ") durante o envio do arquivo: "
+  "js.error_upload_suffix": ") durante o envio do arquivo: ",
+  "theme.toggle": "Alternar tema"
 }

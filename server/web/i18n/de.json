@@ -90,5 +90,6 @@
   "js.uploading": "Hochladen... ",
   "js.error_prefix": "Fehler (",
   "js.error_deletion_suffix": ") beim Löschen der Datei",
-  "js.error_upload_suffix": ") beim Hochladen der Datei: "
+  "js.error_upload_suffix": ") beim Hochladen der Datei: ",
+  "theme.toggle": "Farbschema umschalten"
 }

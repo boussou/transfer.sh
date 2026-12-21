@@ -78,3 +78,23 @@ func forkmeHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	_, _ = w.Write(data)
 }
+
+// embeddedFileHandler serves a file from the embedded web/ tree (the modern
+// UI stylesheet and scripts) instead of the copy shipped with the
+// transfer.sh-web module.
+func embeddedFileHandler(path string, contentType string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		data, err := fs.ReadFile(webFS, path)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+
+		w.Header().Set("Content-Type", contentType)
+		// The assets are unversioned (no content hash in the URL), so a
+		// long-lived cache would serve stale UI after an upgrade; let
+		// browsers revalidate on every load instead.
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(data)
+	}
+}

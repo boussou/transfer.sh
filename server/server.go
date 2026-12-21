@@ -481,6 +481,15 @@ func (s *Server) Run() {
 	// /images/ prefix so it wins over the module's static handler for that
 	// exact path.
 	r.HandleFunc("/images/forkme.svg", forkmeHandler).Methods("GET")
+	// In embedded mode the modern UI stylesheet and theme toggle script ship
+	// with the binary and override the transfer.sh-web module's copies. Also
+	// registered before the prefix handlers so they win for those paths.
+	// Deployments using -web-path keep serving their own files untouched.
+	if s.webPath == "" {
+		r.HandleFunc("/styles/main.css", embeddedFileHandler("web/styles/main.css", "text/css; charset=utf-8")).Methods("GET", "HEAD")
+		r.HandleFunc("/styles/video-js.css", embeddedFileHandler("web/styles/video-js.css", "text/css; charset=utf-8")).Methods("GET", "HEAD")
+		r.HandleFunc("/scripts/theme.js", embeddedFileHandler("web/scripts/theme.js", "application/javascript; charset=utf-8")).Methods("GET", "HEAD")
+	}
 	r.PathPrefix("/images/").Handler(staticHandler).Methods("GET")
 	r.PathPrefix("/styles/").Handler(staticHandler).Methods("GET")
 	r.HandleFunc("/scripts/main.js", scriptsMainHandler).Methods("GET")

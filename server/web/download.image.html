@@ -1,90 +1,75 @@
 <!doctype html>
-<!--[if lt IE 7]>      <html class="no-js lt-ie9 lt-ie8 lt-ie7"> <![endif]-->
-<!--[if IE 7]>         <html class="no-js lt-ie9 lt-ie8"> <![endif]-->
-<!--[if IE 8]>         <html class="no-js lt-ie9"> <![endif]-->
-<!--[if gt IE 8]><!-->
-<html class="no-js" lang="{{.Lang}}" dir="{{.Dir}}">
-<!--<![endif]-->
+<html lang="{{.Lang}}" dir="{{.Dir}}">
 
 <head>
     <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>{{.Hostname}} - {{.T.Tr "meta.tagline"}}</title>
     <meta name="description" content="{{.T.Tr "meta.tagline"}}">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <style>
-        /* Translated nav labels (e.g. French) can be longer than the
-           module default max-width of 400px; let them fit on one line.
-           Higher specificity than the module's '#navigation ul' rule. */
-        #navigation .wrapper ul { max-width: none; }
-        /* The ribbon is absolutely positioned in the top-right corner and
-           would otherwise sit on top of the nav's right side and the flag
-           row, swallowing their clicks. Lift them above it. */
-        #navigation, .lang-bar { position: relative; z-index: 10; }
-        .lang-bar { text-align: right; padding-top: 10px; }
-        /* Keep the flag order fixed (LTR) even on RTL pages such as
-           Arabic, where inline content would otherwise flow right-to-left
-           and visually reverse the row. */
-        .lang-switcher { display: inline-block; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
-        .lang-switcher a {
-            display: inline-block;
-            margin-left: 8px;
-            font-size: 20px;
-            line-height: 1;
-            text-decoration: none;
-            opacity: .5;
-            filter: grayscale(40%);
-            transition: opacity .15s ease, filter .15s ease;
-        }
-        .lang-switcher a:hover, .lang-switcher a:focus { opacity: 1; filter: none; }
-        .lang-switcher a.active { opacity: 1; filter: none; }
-    </style>
-    <!-- Place favicon.ico and apple-touch-icon.png in the root directory -->
-    <link rel="stylesheet" href="../styles/main.css">
-    <link href='../fonts/fonts.css?family=Source+Sans+Pro:100,200,300' rel='stylesheet' type='text/css'>
-    <link href='../fonts/fonts.css?family=Droid+Sans+Mono' rel='stylesheet' type='text/css'>
-    <script src="../scripts/vendor/modernizr.js"></script>
+    <link rel="icon" href="/favicon.ico">
+    <script>
+        // Apply the theme before first paint: remembered choice, else system
+        // preference. The toggle button in the header flips and stores it.
+        (function () {
+            var theme = null;
+            try { theme = localStorage.getItem("theme"); } catch (e) { }
+            if (theme !== "light" && theme !== "dark") {
+                theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+            document.documentElement.setAttribute("data-theme", theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="/styles/main.css">
+    <script src="/scripts/theme.js" defer></script>
 </head>
 
-
-<body  id="download">
+<body id="download">
 
     <script>
-      var gaKey = "{{.GAKey}}";
-      if (gaKey != "") {
-        (function(i, s, o, g, r, a, m) {
-          i['GoogleAnalyticsObject'] = r;
-          i[r] = i[r] || function() {
-            (i[r].q = i[r].q || []).push(arguments)
-          }, i[r].l = 1 * new Date();
-          a = s.createElement(o),
-            m = s.getElementsByTagName(o)[0];
-          a.async = 1;
-          a.src = g;
-          m.parentNode.insertBefore(a, m)
-        })(window, document, 'script', '//www.google-analytics.com/analytics.js', 'ga');
-        ga('create', gaKey, 'transfer.sh');
-        ga('send', 'pageview');
-      }
+        var gaKey = "{{.GAKey}}";
+        if (gaKey != "") {
+            (function (i, s, o, g, r, a, m) {
+                i['GoogleAnalyticsObject'] = r;
+                i[r] = i[r] || function () {
+                    (i[r].q = i[r].q || []).push(arguments)
+                }, i[r].l = 1 * new Date();
+                a = s.createElement(o),
+                    m = s.getElementsByTagName(o)[0];
+                a.async = 1;
+                a.src = g;
+                m.parentNode.insertBefore(a, m)
+            })(window, document, 'script', '//www.google-analytics.com/analytics.js', 'ga');
+            ga('create', gaKey, 'transfer.sh');
+            ga('send', 'pageview');
+        }
     </script>
 
-    <div id="navigation">
-        <div class="wrapper">
-            <a href="/">
-                <h1>{{.Hostname}}</h1>
-            </a>
-            <ul class="hidden-xs">
-                <li><a href="../">{{.T.Tr "nav.home"}}</a>
-                </li>
-                <li><a href="../#samples">{{.T.Tr "nav.samples"}}</a>
-                </li>
-                <li><a href="../#contact">{{.T.Tr "nav.contact"}}</a>
-                </li>
-            </ul>
+    <header class="site-header">
+        <div class="container header-inner">
+            <h1 class="site-title">
+                <a class="brand" href="/">
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </span>
+                    <span class="brand-name">{{.Hostname}}</span>
+                </a>
+            </h1>
+            <button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false"
+                aria-label="{{.T.Tr "theme.toggle"}}" title="{{.T.Tr "theme.toggle"}}">
+                <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            </button>
+            <nav class="site-nav">
+                <a href="../">{{.T.Tr "nav.home"}}</a>
+                <a href="../#samples">{{.T.Tr "nav.samples"}}</a>
+                <a href="../#contact">{{.T.Tr "nav.contact"}}</a>
+            </nav>
         </div>
-    </div>
+    </header>
+
     <div class="lang-bar">
-        <div class="wrapper">
+        <div class="container">
             <div class="lang-switcher" role="group" aria-label="Language">
                 <a href="?lang=en" hreflang="en" title="English" aria-label="English"{{if eq .Lang "en"}} class="active"{{end}}>🇬🇧</a>
                 <a href="?lang=fr" hreflang="fr" title="Français" aria-label="Français"{{if eq .Lang "fr"}} class="active"{{end}}>🇫🇷</a>
@@ -99,89 +84,80 @@
         </div>
     </div>
 
+    <main>
+        <section class="file-page">
+            <div class="container file-card">
+                <h2 class="file-name">{{.Filename}}</h2>
 
-<section id="home">
-    <div class="wrapper">
-
-        <br/>
-        <h2 class="page-title">{{.Filename}}</h2>
-        <h4>{{.T.Tr "download.type"}} <b>{{.ContentType}}</b></h4>
-        <h4>{{.T.Tr "download.size"}} <b>{{.ContentLength | format "#,###."}}</b> {{.T.Tr "download.bytes"}}</h4>
-
-        <a href="{{.URLGet}}" class="btn-cta btn">{{.T.Tr "download.button"}}</i> </a> <br/><br/>
-        <div class="qrcode">
-                <img src="data:image/png;base64,{{.QRCode}}"/>
-        </div>
-
-
-        <div class="row animated fadeInDown">
-            <div id="from-terminal" class=" box col-md-8  col-md-offset-2 col-xs-12">
-                <div class="terminal-top">
-
+                <div class="file-meta">
+                    <span>{{.T.Tr "download.type"}} <b>{{.ContentType}}</b></span>
+                    <span>{{.T.Tr "download.size"}} <b>{{.ContentLength | format "#,###."}}</b> {{.T.Tr "download.bytes"}}</span>
                 </div>
-                <div id="terminal" class="terminal preview-image">
-                    <img src="{{.URL}}"  alt="">
+
+                <div class="file-actions">
+                    <a href="{{.URLGet}}" class="btn btn-primary btn-lg">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        {{.T.Tr "download.button"}}
+                    </a>
+                    <a href="{{.URL}}" id="fire-delete" class="btn btn-danger">{{.T.Tr "download.delete"}}</a>
+                </div>
+
+                <div class="qr-card">
+                    <img src="data:image/png;base64,{{.QRCode}}" alt="">
+                </div>
+
+                <div class="preview-card terminal-card">
+                    <div class="terminal-bar" aria-hidden="true">
+                        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                    </div>
+                    <div class="preview-media">
+                        <img src="{{.URL}}" alt="{{.Filename}}">
+                    </div>
+                </div>
+
+
+                <div class="delete-modal">
+                    <div class="delete-card">
+                        <div id="web">
+                            <input type="text" id="deletion-token" value="" placeholder="{{.T.Tr "download.delete_token"}}">
+                            <a href="#" id="confirm-delete" class="btn btn-danger">{{.T.Tr "download.confirm"}}</a>
+                        </div>
+                        <div id="error"></div>
+                    </div>
                 </div>
             </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <img class="footer-logo" src="/images/Logo-orange.png" alt="{{.T.Tr "footer.alt"}}">
+            <p>{{.T.Tr "footer.made_with"}}
+                <svg class="icon-heart" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                {{.T.Tr "footer.by"}} <a href="http://blog.dutchcoders.io/" title="Dutch Coders">Dutch Coders</a>
+            </p>
         </div>
-        <br/>
+    </footer>
 
-<a href="{{.URL}}" id="fire-delete" class="btn-cta btn">{{.T.Tr "download.delete"}}</i> </a> <br/><br/>
-<div class="delete-modal row animated fadeInDown">
-  <div id="from-terminal" class=" box col-md-8  col-md-offset-2 col-xs-12">
-    <div class="terminal-top">
-    </div>
-    <div class="terminal">
-      <div id="web">
-        <input type="text" id="deletion-token" value="" placeholder="{{.T.Tr "download.delete_token"}}">
-        <a href="#" id="confirm-delete" class="btn-cta btn">{{.T.Tr "download.confirm"}}</i> </a> <br/><br/>
-      </div>
-      <div id="error"></div>
-    </div>
-  </div>
-</div>
-
-
-        <br/>
-    </div>
-</section>
-
-<footer>
-    <div class="wrapper">
-        <img src="../images/Logo-orange.png" alt="{{.T.Tr "footer.alt"}}">
-        <p>{{.T.Tr "footer.made_with"}} <i class="icon-heart"></i> {{.T.Tr "footer.by"}} <a href="http://blog.dutchcoders.io/" title="Dutch Coders">Dutch Coders</a>
-        </p>
-    </div>
-
-</footer>
-
-
-<a href="https://github.com/dutchcoders/transfer.sh/"><img style="position: absolute; top: 0; right: 0; border: 0;" src="/images/forkme.svg" alt="Fork me on GitHub"></a>
+    <a href="https://github.com/dutchcoders/transfer.sh/" class="forkme-ribbon">
+        <img src="/images/forkme.svg" alt="Fork me on GitHub">
+    </a>
 
     <script>
-    (function() {
-      var userVoiceKey = "{{.UserVoiceKey}}";
-      if (userVoiceKey != "") {
-        var uv = document.createElement('script');
-        uv.type = 'text/javascript';
-        uv.async = true;
-        uv.src = '//widget.uservoice.com/{{.UserVoiceKey}}.js';
-        var s = document.getElementsByTagName('script')[0];
-        s.parentNode.insertBefore(uv, s)
-      }
-    })()
+        (function () {
+            var userVoiceKey = "{{.UserVoiceKey}}";
+            if (userVoiceKey != "") {
+                var uv = document.createElement('script');
+                uv.type = 'text/javascript';
+                uv.async = true;
+                uv.src = '//widget.uservoice.com/{{.UserVoiceKey}}.js';
+                var s = document.getElementsByTagName('script')[0];
+                s.parentNode.insertBefore(uv, s)
+            }
+        })()
     </script>
 
-    <!--[if lt IE 7]>
-      <p class="browsehappy">You are using an <strong>outdated</strong> browser. Please <a href="http://browsehappy.com/">upgrade your browser</a> to improve your experience.</p>
-    <![endif]-->
-
-   
-  
-
-    <script src="../scripts/main.js"></script>
-
-
+    <script src="/scripts/main.js"></script>
 
 </body>
 

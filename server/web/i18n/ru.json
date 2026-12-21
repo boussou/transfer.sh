@@ -90,5 +90,6 @@
   "js.uploading": "Загрузка... ",
   "js.error_prefix": "Ошибка (",
   "js.error_deletion_suffix": ") при удалении файла",
-  "js.error_upload_suffix": ") при загрузке файла: "
+  "js.error_upload_suffix": ") при загрузке файла: ",
+  "theme.toggle": "Переключить тему"
 }

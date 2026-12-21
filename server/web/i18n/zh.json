@@ -87,5 +87,6 @@
   "js.error_prefix": "错误 (",
   "js.error_deletion_suffix": ") 删除文件时出错",
   "js.error_upload_suffix": ") 上传文件出错: ",
+  "js.copy": "复制",
   "theme.toggle": "切换主题"
 }

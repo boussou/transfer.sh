@@ -87,6 +87,10 @@
     <main>
         <section class="file-page">
             <div class="container file-card">
+                <div class="preview-card elevated-card">
+                    <div id="md-preview" class="prose">{{.Content}}</div>
+                </div>
+
                 <h2 class="file-name">{{.Filename}}</h2>
 
                 <div class="file-meta">
@@ -104,10 +108,6 @@
 
                 <div class="qr-card">
                     <img src="data:image/png;base64,{{.QRCode}}" alt="">
-                </div>
-
-                <div class="preview-card elevated-card">
-                    <div id="md-preview" class="prose">{{.Content}}</div>
                 </div>
 
 

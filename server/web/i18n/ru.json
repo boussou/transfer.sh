@@ -87,5 +87,6 @@
   "js.error_prefix": "Ошибка (",
   "js.error_deletion_suffix": ") при удалении файла",
   "js.error_upload_suffix": ") при загрузке файла: ",
+  "js.copy": "Копировать",
   "theme.toggle": "Переключить тему"
 }

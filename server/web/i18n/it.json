@@ -87,5 +87,6 @@
   "js.error_prefix": "Errore (",
   "js.error_deletion_suffix": ") durante l'eliminazione del file",
   "js.error_upload_suffix": ") durante il caricamento del file: ",
+  "js.copy": "Copia",
   "theme.toggle": "Cambia tema"
 }

@@ -75,8 +75,8 @@
                     <div class="terminal-bar" aria-hidden="true">
                         <span class="dot"></span><span class="dot"></span><span class="dot"></span>
                     </div>
-                    <div id="web" class="upload-zone" role="button" tabindex="0">
-                        <span class="drop-hint">
+                    <div id="web" class="upload-zone" data-copy-label="{{.T.Tr "js.copy"}}">
+                        <span class="drop-hint" role="button" tabindex="0">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                             {{.T.Tr "index.drop_hint"}}
                         </span>
@@ -123,19 +123,17 @@
     <script src="/scripts/main.js"></script>
 
     <script>
-        // Clicking anywhere in the upload window (or pressing Enter/Space on
-        // it) opens the file dialog; links and buttons inside keep their own
-        // behavior.
+        // Only the dashed drop frame opens the file dialog (click or
+        // Enter/Space); the rest of the window stays free for copying
+        // links and deletion tokens.
         (function () {
-            var zone = document.getElementById("web");
+            var zone = document.querySelector(".drop-hint");
             if (!zone) {
                 return;
             }
+            var input = document.querySelector("#web input[type=file]");
             function openPicker(event) {
-                if (event.target.closest("a, button, input")) {
-                    return;
-                }
-                zone.querySelector("input[type=file]").click();
+                input.click();
             }
             zone.addEventListener("click", openPicker);
             zone.addEventListener("keydown", function (event) {
@@ -143,6 +141,98 @@
                     event.preventDefault();
                     openPicker(event);
                 }
+            });
+        })();
+
+        // Per-upload copy buttons. scripts/main.js renders queue entries as
+        // flat markup (link, label, token, hr); this watches the queue and
+        // injects a copy button next to the URL and next to the deletion
+        // token so either can be copied without opening the file dialog.
+        (function () {
+            var queue = document.querySelector(".queue");
+            if (!queue) {
+                return;
+            }
+            var zone = document.getElementById("web");
+            var label = zone ? zone.getAttribute("data-copy-label") : "Copy";
+
+            var COPY_SVG = '<svg class="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+            var CHECK_SVG = '<svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
+            function makeButton(value, refNode, kind) {
+                var button = document.createElement("button");
+                button.type = "button";
+                button.className = "copy-btn " + kind;
+                button.setAttribute("data-copy", value);
+                button.setAttribute("aria-label", label);
+                button.title = label;
+                button.innerHTML = COPY_SVG + CHECK_SVG;
+                refNode.parentNode.insertBefore(button, refNode.nextSibling);
+            }
+
+            var observer = new MutationObserver(function () {
+                queue.querySelectorAll("li").forEach(function (item) {
+                    var link = item.querySelector("a[href]");
+                    var codeTitle = item.querySelector(".code-title");
+                    if (!link || !codeTitle) {
+                        return;
+                    }
+                    if (!item.querySelector(".copy-url")) {
+                        makeButton(link.textContent, link, "copy-url");
+                    }
+                    // The token text node follows the label, possibly after
+                    // <br> spacers the bundle injects.
+                    var node = codeTitle.nextSibling;
+                    var token = null;
+                    while (node) {
+                        if (node.nodeType === 3 && node.textContent.trim()) {
+                            token = node;
+                            break;
+                        }
+                        node = node.nextSibling;
+                    }
+                    if (token && !item.querySelector(".copy-token")) {
+                        makeButton(token.textContent, token, "copy-token");
+                    }
+                });
+            });
+            observer.observe(queue, { childList: true, subtree: true });
+
+            queue.addEventListener("click", function (event) {
+                var button = event.target.closest(".copy-btn");
+                if (!button) {
+                    return;
+                }
+                var value = button.getAttribute("data-copy");
+                var flash = function (ok) {
+                    button.classList.toggle("copied", ok);
+                    setTimeout(function () {
+                        button.classList.remove("copied");
+                    }, 1500);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(value).then(
+                        function () { flash(true); },
+                        function () { flash(false); }
+                    );
+                    return;
+                }
+                // Fallback for non-secure contexts (plain http on a LAN)
+                var area = document.createElement("textarea");
+                area.value = value;
+                area.setAttribute("readonly", "");
+                area.style.position = "fixed";
+                area.style.opacity = "0";
+                document.body.appendChild(area);
+                area.select();
+                var ok = false;
+                try {
+                    ok = document.execCommand("copy");
+                } catch (err) {
+                    ok = false;
+                }
+                document.body.removeChild(area);
+                flash(ok);
             });
         })();
     </script>

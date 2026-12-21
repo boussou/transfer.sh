@@ -88,6 +88,21 @@
     <main>
         <section class="file-page">
             <div class="container file-card">
+                <div class="preview-card terminal-card">
+                    <div class="terminal-bar" aria-hidden="true">
+                        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                    </div>
+                    <div class="preview-media">
+                        <audio id="audio-player"
+                               class="video-js vjs-default-skin"
+                               controls
+                               preload="auto"
+                               data-setup='{}'>
+                            <source src="{{.URL}}" type="{{.ContentType}}"></source>
+                        </audio>
+                    </div>
+                </div>
+
                 <h2 class="file-name">{{.Filename}}</h2>
 
                 <div class="file-meta">
@@ -105,21 +120,6 @@
 
                 <div class="qr-card">
                     <img src="data:image/png;base64,{{.QRCode}}" alt="">
-                </div>
-
-                <div class="preview-card terminal-card">
-                    <div class="terminal-bar" aria-hidden="true">
-                        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-                    </div>
-                    <div class="preview-media">
-                        <audio id="audio-player"
-                               class="video-js vjs-default-skin"
-                               controls
-                               preload="auto"
-                               data-setup='{}'>
-                            <source src="{{.URL}}" type="{{.ContentType}}"></source>
-                        </audio>
-                    </div>
                 </div>
 
 

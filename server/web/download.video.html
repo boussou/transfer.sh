@@ -88,25 +88,6 @@
     <main>
         <section class="file-page">
             <div class="container file-card">
-                <h2 class="file-name">{{.Filename}}</h2>
-
-                <div class="file-meta">
-                    <span>{{.T.Tr "download.type"}} <b>{{.ContentType}}</b></span>
-                    <span>{{.T.Tr "download.size"}} <b>{{.ContentLength | format "#,###."}}</b> {{.T.Tr "download.bytes"}}</span>
-                </div>
-
-                <div class="file-actions">
-                    <a href="{{.URLGet}}" class="btn btn-primary btn-lg">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        {{.T.Tr "download.button"}}
-                    </a>
-                    <a href="{{.URL}}" id="fire-delete" class="btn btn-danger">{{.T.Tr "download.delete"}}</a>
-                </div>
-
-                <div class="qr-card">
-                    <img src="data:image/png;base64,{{.QRCode}}" alt="">
-                </div>
-
                 <div class="preview-card terminal-card">
                     <div class="terminal-bar" aria-hidden="true">
                         <span class="dot"></span><span class="dot"></span><span class="dot"></span>
@@ -125,6 +106,25 @@
                             <source src="{{.URL}}" type="{{.ContentType}}"></source>
                         </video>
                     </div>
+                </div>
+
+                <h2 class="file-name">{{.Filename}}</h2>
+
+                <div class="file-meta">
+                    <span>{{.T.Tr "download.type"}} <b>{{.ContentType}}</b></span>
+                    <span>{{.T.Tr "download.size"}} <b>{{.ContentLength | format "#,###."}}</b> {{.T.Tr "download.bytes"}}</span>
+                </div>
+
+                <div class="file-actions">
+                    <a href="{{.URLGet}}" class="btn btn-primary btn-lg">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        {{.T.Tr "download.button"}}
+                    </a>
+                    <a href="{{.URL}}" id="fire-delete" class="btn btn-danger">{{.T.Tr "download.delete"}}</a>
+                </div>
+
+                <div class="qr-card">
+                    <img src="data:image/png;base64,{{.QRCode}}" alt="">
                 </div>
 
 

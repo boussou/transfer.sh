@@ -60,7 +60,7 @@
   "text.scan": "病毒扫描：",
   "text.shell_function": "将 shell 函数添加到 .bashrc 或 .zshrc 或等效文件：",
   "index.code_upload_curl": "# 使用 cURL 上传",
-  "index.code_shell_function": "# 使用 shell 函数",
+  "index.code_shell_function": "# 使用提供的 shell 函数 (见 '了解更多')",
   "index.code_upload_web": "# 从网页上传",
   "index.code_download_all": "# 下载你的所有文件",
   "index.code_upload_easy": "# 使用 curl 上传很简单",

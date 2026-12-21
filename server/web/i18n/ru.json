@@ -60,7 +60,7 @@
   "text.scan": "Антивирусная проверка:",
   "text.shell_function": "Добавить функцию оболочки в .bashrc или .zshrc или аналог:",
   "index.code_upload_curl": "# Загрузка через cURL",
-  "index.code_shell_function": "# Использование функции оболочки",
+  "index.code_shell_function": "# Использование предоставленной функции оболочки (см. 'узнать больше')",
   "index.code_upload_web": "# Загрузка с веб-страницы",
   "index.code_download_all": "# Скачать все ваши файлы",
   "index.code_upload_easy": "# Загружать легко с помощью curl",

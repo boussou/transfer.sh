@@ -60,7 +60,7 @@
   "text.scan": "فحص فيروسات:",
   "text.shell_function": "أضف دالة shell إلى .bashrc أو .zshrc أو ما يكافئها:",
   "index.code_upload_curl": "# الرفع باستخدام cURL",
-  "index.code_shell_function": "# استخدام دالة shell",
+  "index.code_shell_function": "# استخدام دالة shell المقدمة (انظر 'اعرف المزيد')",
   "index.code_upload_web": "# الرفع من الويب",
   "index.code_download_all": "# تنزيل جميع ملفاتك",
   "index.code_upload_easy": "# الرفع سهل باستخدام curl",

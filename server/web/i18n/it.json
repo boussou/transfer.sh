@@ -60,7 +60,7 @@
   "text.scan": "Scansione antivirus:",
   "text.shell_function": "Aggiungi una funzione alla shell in .bashrc o .zshrc o equivalente:",
   "index.code_upload_curl": "# Carica usando cURL",
-  "index.code_shell_function": "# Usare la funzione shell",
+  "index.code_shell_function": "# Usare la funzione shell fornita (vedere 'scopri di più')",
   "index.code_upload_web": "# Carica dal web",
   "index.code_download_all": "# Scarica tutti i tuoi file",
   "index.code_upload_easy": "# Caricare è facile con curl",

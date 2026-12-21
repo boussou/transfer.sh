@@ -60,7 +60,7 @@
   "text.scan": "Virenscan:",
   "text.shell_function": "Shell-Funktion zu .bashrc oder .zshrc oder Ähnlichem hinzufügen:",
   "index.code_upload_curl": "# Hochladen mit cURL",
-  "index.code_shell_function": "# Die Shell-Funktion verwenden",
+  "index.code_shell_function": "# Die bereitgestellte Shell-Funktion verwenden (siehe 'mehr erfahren')",
   "index.code_upload_web": "# Vom Web aus hochladen",
   "index.code_download_all": "# Alle Dateien herunterladen",
   "index.code_upload_easy": "# Hochladen ist einfach mit curl",

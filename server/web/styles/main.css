@@ -429,6 +429,17 @@ code, kbd, pre {
   background-color: var(--bg-subtle);
 }
 
+/* Inline SVG flags (font-independent: some browsers render flag emoji as
+   two-letter codepoints) */
+.lang-switcher svg.flag {
+  display: block;
+  width: 20px;
+  height: 14px;
+  border-radius: 2px;
+  /* hairline so white-based flags stay visible on light grounds */
+  box-shadow: inset 0 0 0 1px rgba(28, 25, 23, 0.2);
+}
+
 .lang-switcher a.active {
   opacity: 1;
   filter: none;

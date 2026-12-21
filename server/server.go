@@ -26,16 +26,12 @@ package server
 
 import (
 	"context"
-	cryptoRand "crypto/rand"
 	"crypto/tls"
-	"encoding/binary"
 	"errors"
 	"log"
-	"math/rand"
 	"mime"
 	"net/http"
 	_ "net/http/pprof"
-	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -402,17 +398,6 @@ func New(options ...OptionFn) (*Server, error) {
 	return s, nil
 }
 
-var theRand *rand.Rand
-
-func init() {
-	var seedBytes [8]byte
-	if _, err := cryptoRand.Read(seedBytes[:]); err != nil {
-		panic("cannot obtain cryptographically secure seed")
-	}
-
-	theRand = rand.New(rand.NewSource(int64(binary.LittleEndian.Uint64(seedBytes[:]))))
-}
-
 // Run starts Server
 func (s *Server) Run() {
 	listening := false
@@ -420,10 +405,19 @@ func (s *Server) Run() {
 	if s.profilerEnabled {
 		listening = true
 
-		go func() {
-			s.logger.Println("Profiled listening at: :6060")
+		// The pprof endpoints expose runtime internals (heap dumps with
+		// any secrets they hold, goroutine stacks) and can be abused for
+		// denial of service, so they listen on the loopback interface
+		// unless an operator explicitly configures a profile listener.
+		profileAddr := s.ProfileListenerString
+		if profileAddr == "" {
+			profileAddr = "127.0.0.1:6060"
+		}
 
-			_ = http.ListenAndServe(":6060", nil)
+		go func() {
+			s.logger.Println("Profiled listening at: ", profileAddr)
+
+			_ = http.ListenAndServe(profileAddr, nil)
 		}()
 	}
 
@@ -515,28 +509,8 @@ func (s *Server) Run() {
 	r.HandleFunc("/{token}/{filename}", s.headHandler).Methods("HEAD")
 	r.HandleFunc("/{action:(?:download|get|inline)}/{token}/{filename}", s.headHandler).Methods("HEAD")
 
-	r.HandleFunc("/{token}/{filename}", s.previewHandler).MatcherFunc(func(r *http.Request, rm *mux.RouteMatch) (match bool) {
-		// The file will show a preview page when opening the link in browser directly or
-		// from external link. If the referer url path and current path are the same it will be
-		// downloaded.
-		if !acceptsHTML(r.Header) {
-			return false
-		}
-
-		match = r.Referer() == ""
-
-		u, err := url.Parse(r.Referer())
-		if err != nil {
-			s.logger.Fatal(err)
-			return
-		}
-
-		match = match || (u.Path != r.URL.Path)
-		// Switching language from a preview page (?lang=xx) keeps the same
-		// path, so without this the referer rule would reject the preview
-		// and the request would fall through to the download handler.
-		match = match || r.URL.Query().Has("lang")
-		return
+	r.HandleFunc("/{token}/{filename}", s.previewHandler).MatcherFunc(func(r *http.Request, _ *mux.RouteMatch) bool {
+		return s.previewMatcher(r)
 	}).Methods("GET")
 
 	getHandlerFn := s.getHandler
@@ -547,8 +521,11 @@ func (s *Server) Run() {
 	r.HandleFunc("/{token}/{filename}", getHandlerFn).Methods("GET")
 	r.HandleFunc("/{action:(?:download|get|inline)}/{token}/{filename}", getHandlerFn).Methods("GET")
 
-	r.HandleFunc("/{filename}/virustotal", s.virusTotalHandler).Methods("PUT")
-	r.HandleFunc("/{filename}/scan", s.scanHandler).Methods("PUT")
+	// Scanning endpoints consume the server's VirusTotal API quota and its
+	// ClamAV daemon, so they are behind the same authentication as uploads
+	// (a no-op when no authentication is configured).
+	r.HandleFunc("/{filename}/virustotal", s.basicAuthHandler(http.HandlerFunc(s.virusTotalHandler))).Methods("PUT")
+	r.HandleFunc("/{filename}/scan", s.basicAuthHandler(http.HandlerFunc(s.scanHandler))).Methods("PUT")
 	r.HandleFunc("/put/{filename}", s.basicAuthHandler(http.HandlerFunc(s.putHandler))).Methods("PUT")
 	r.HandleFunc("/upload/{filename}", s.basicAuthHandler(http.HandlerFunc(s.putHandler))).Methods("PUT")
 	r.HandleFunc("/{filename}", s.basicAuthHandler(http.HandlerFunc(s.putHandler))).Methods("PUT")

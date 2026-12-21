@@ -58,10 +58,21 @@ func (s *Server) scanHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if s.maxUploadSize > 0 {
+		// Enforce the size limit while the body is read instead of only
+		// after it has been copied to disk, so an oversized upload
+		// cannot fill up the temp directory.
+		r.Body = http.MaxBytesReader(w, r.Body, s.maxUploadSize)
+	}
+
 	_, err = io.Copy(file, r.Body)
 	if err != nil {
 		s.logger.Printf("%s", err.Error())
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		if requestTooLarge(err) {
+			http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 		return
 	}
 

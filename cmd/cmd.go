@@ -47,7 +47,7 @@ var globalFlags = []cli.Flag{
 	// hostnames
 	&cli.StringFlag{
 		Name:    "profile-listener",
-		Usage:   "127.0.0.1:6060",
+		Usage:   "listen address for the profiler, defaults to 127.0.0.1:6060; set to :6060 or 0.0.0.0:6060 to listen on all interfaces",
 		Value:   "",
 		EnvVars: []string{"PROFILE_LISTENER"},
 	},
@@ -307,6 +307,12 @@ var globalFlags = []cli.Flag{
 		Value:   "",
 		EnvVars: []string{"CORS_DOMAINS"},
 	},
+	&cli.BoolFlag{
+		Name:    "trust-proxy",
+		Usage:   "resolve client IPs from X-Forwarded-For / X-Real-Ip headers for IP filtering; only enable when behind a reverse proxy that sets those headers",
+		Value:   false,
+		EnvVars: []string{"TRUST_PROXY"},
+	},
 	&cli.IntFlag{
 		Name:    "random-token-length",
 		Usage:   "",
@@ -468,11 +474,13 @@ func New() *Cmd {
 			ipFilterOptions := server.IPFilterOptions{}
 			ipFilterOptions.AllowedIPs = strings.Split(httpAuthIPWhitelist, ",")
 			ipFilterOptions.BlockByDefault = true
+			ipFilterOptions.TrustProxy = c.Bool("trust-proxy")
 			options = append(options, server.HTTPAUTHFilterOptions(ipFilterOptions))
 		}
 
 		applyIPFilter := false
 		ipFilterOptions := server.IPFilterOptions{}
+		ipFilterOptions.TrustProxy = c.Bool("trust-proxy")
 		if ipWhitelist := c.String("ip-whitelist"); ipWhitelist != "" {
 			applyIPFilter = true
 			ipFilterOptions.AllowedIPs = strings.Split(ipWhitelist, ",")

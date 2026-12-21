@@ -32,6 +32,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -61,7 +62,6 @@ import (
 	"github.com/ProtonMail/gopenpgp/v2/constants"
 	"github.com/dutchcoders/transfer.sh/server/storage"
 	"github.com/tg123/go-htpasswd"
-	"github.com/tomasen/realip"
 
 	web "github.com/dutchcoders/transfer.sh-web"
 	"github.com/gorilla/mux"
@@ -269,6 +269,33 @@ func healthHandler(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte("Approaching Neutral Zone, all systems normal and functioning."))
 }
 
+// previewMatcher reports whether a GET request to /{token}/{filename} should
+// be served by previewHandler instead of the download handler: only for
+// browsers (Accept: text/html), and only when the visitor did not navigate
+// here from the same page (reloading the download link itself downloads the
+// file instead of previewing it).
+func (s *Server) previewMatcher(r *http.Request) bool {
+	if !acceptsHTML(r.Header) {
+		return false
+	}
+
+	if r.Referer() == "" {
+		return true
+	}
+
+	// A malformed Referer must never take the server down (this code used
+	// to call logger.Fatal on it); it is treated as "not a preview", so
+	// the request falls through to the download handler.
+	if u, err := url.Parse(r.Referer()); err == nil && u.Path != r.URL.Path {
+		return true
+	}
+
+	// Switching language from a preview page (?lang=xx) keeps the same
+	// path, so without this the referer rule would reject the preview
+	// and the request would fall through to the download handler.
+	return r.URL.Query().Has("lang")
+}
+
 func canContainsXSS(contentType string) bool {
 	switch {
 	case strings.Contains(contentType, "cache-manifest"):
@@ -360,9 +387,13 @@ func (s *Server) previewHandler(w http.ResponseWriter, r *http.Request) {
 		templatePath = "download.html"
 	}
 
-	relativeURL, _ := url.Parse(path.Join(s.proxyPath, token, filename))
+	// Build the URLs directly instead of parsing a string: tokens and
+	// filenames come from the request URL and can contain anything that
+	// makes url.Parse fail (a bare "%" for instance), and a failed parse
+	// used to yield a nil URL that panicked deeper down.
+	relativeURL := &url.URL{Path: path.Join(s.proxyPath, token, filename)}
 	resolvedURL := resolveURL(r, relativeURL, s.proxyPort)
-	relativeURLGet, _ := url.Parse(path.Join(s.proxyPath, getPathPart, token, filename))
+	relativeURLGet := &url.URL{Path: path.Join(s.proxyPath, getPathPart, token, filename)}
 	resolvedURLGet := resolveURL(r, relativeURLGet, s.proxyPort)
 	var png []byte
 	png, err = qrcode.Encode(resolvedURL, qrcode.High, 150)
@@ -533,9 +564,20 @@ func sanitize(fileName string) string {
 }
 
 func (s *Server) postHandler(w http.ResponseWriter, r *http.Request) {
+	if s.maxUploadSize > 0 {
+		// Enforce the size limit while the body is read instead of only
+		// after it has been copied to disk, so an oversized upload
+		// cannot fill up the temp directory.
+		r.Body = http.MaxBytesReader(w, r.Body, s.maxUploadSize)
+	}
+
 	if err := r.ParseMultipartForm(_24K); nil != err {
 		s.logger.Printf("%s", err.Error())
-		http.Error(w, "Error occurred copying to output stream", http.StatusInternalServerError)
+		if requestTooLarge(err) {
+			http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "Error occurred copying to output stream", http.StatusInternalServerError)
+		}
 		return
 	}
 
@@ -571,7 +613,11 @@ func (s *Server) postHandler(w http.ResponseWriter, r *http.Request) {
 			n, err := io.Copy(file, f)
 			if err != nil {
 				s.logger.Printf("%s", err.Error())
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				if requestTooLarge(err) {
+					http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+				} else {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+				}
 				return
 			}
 
@@ -733,6 +779,13 @@ func (s *Server) putHandler(w http.ResponseWriter, r *http.Request) {
 
 	defer storage.CloseCheck(r.Body)
 
+	if s.maxUploadSize > 0 {
+		// Enforce the size limit while the body is read instead of only
+		// after it has been copied to disk, so an oversized upload
+		// cannot fill up the temp directory.
+		r.Body = http.MaxBytesReader(w, r.Body, s.maxUploadSize)
+	}
+
 	reader := r.Body
 
 	if contentLength < 1 || s.performClamavPrescan {
@@ -749,7 +802,11 @@ func (s *Server) putHandler(w http.ResponseWriter, r *http.Request) {
 		n, err := io.Copy(file, r.Body)
 		if err != nil {
 			s.logger.Printf("%s", err.Error())
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			if requestTooLarge(err) {
+				http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+			} else {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+			}
 
 			return
 		}
@@ -826,7 +883,11 @@ func (s *Server) putHandler(w http.ResponseWriter, r *http.Request) {
 
 	if err = s.storage.Put(r.Context(), token, filename, reader, contentType, uint64(contentLength)); err != nil {
 		s.logger.Printf("Error putting new file: %s", err.Error())
-		http.Error(w, "Could not save file", http.StatusInternalServerError)
+		if requestTooLarge(err) {
+			http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "Could not save file", http.StatusInternalServerError)
+		}
 		return
 	}
 
@@ -857,6 +918,38 @@ func resolveKey(key, proxyPath string) string {
 	key = strings.ReplaceAll(key, "\\", "/")
 
 	return key
+}
+
+// parseArchiveKeys splits the comma separated list of "token/filename" keys
+// an archive request asked for. A key must address exactly one file inside
+// one token directory: keys with any other shape, or with "." or ".."
+// segments that could escape the token directory on the storage backend,
+// are rejected. The second part of a valid key is used both as the storage
+// key (sanitized, as for uploads) and as the name of the file inside the
+// archive.
+func parseArchiveKeys(files, proxyPath string) ([]archivedFile, error) {
+	var requested []archivedFile
+
+	for _, key := range strings.Split(files, ",") {
+		key = resolveKey(key, proxyPath)
+
+		parts := strings.Split(key, "/")
+		if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+			return nil, fmt.Errorf("invalid archive key %q: want token/filename", key)
+		}
+		if parts[0] == "." || parts[0] == ".." || parts[1] == "." || parts[1] == ".." {
+			return nil, fmt.Errorf("invalid archive key %q: relative paths are not allowed", key)
+		}
+
+		filename := sanitize(parts[1])
+		if filename == "" || filename == "." || filename == ".." {
+			return nil, fmt.Errorf("invalid archive key %q: unusable filename", key)
+		}
+
+		requested = append(requested, archivedFile{parts[0], filename, filename})
+	}
+
+	return requested, nil
 }
 
 func resolveWebAddress(r *http.Request, proxyPath string, proxyPort string) string {
@@ -1082,7 +1175,7 @@ func (s *Server) checkDeletionToken(ctx context.Context, deletionToken, token, f
 
 	if err := json.NewDecoder(r).Decode(&metadata); err != nil {
 		return err
-	} else if metadata.DeletionToken != deletionToken {
+	} else if subtle.ConstantTimeCompare([]byte(metadata.DeletionToken), []byte(deletionToken)) != 1 {
 		return errors.New("deletion token doesn't match")
 	}
 
@@ -1129,16 +1222,11 @@ func (s *Server) deleteHandler(w http.ResponseWriter, r *http.Request) {
 func (s *Server) zipHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 
-	files := vars["files"]
-
-	var requested []archivedFile
-	for _, key := range strings.Split(files, ",") {
-		key = resolveKey(key, s.proxyPath)
-
-		token := strings.Split(key, "/")[0]
-		filename := sanitize(strings.Split(key, "/")[1])
-
-		requested = append(requested, archivedFile{token, filename, strings.Split(key, "/")[1]})
+	requested, err := parseArchiveKeys(vars["files"], s.proxyPath)
+	if err != nil {
+		s.logger.Printf("Invalid archive key list: %s", err.Error())
+		http.Error(w, "Invalid file list.", http.StatusBadRequest)
+		return
 	}
 
 	archived, err := s.prepareArchive(r.Context(), requested)
@@ -1270,16 +1358,11 @@ func (s *Server) prepareArchive(ctx context.Context, requested []archivedFile) (
 func (s *Server) tarGzHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 
-	files := vars["files"]
-
-	var requested []archivedFile
-	for _, key := range strings.Split(files, ",") {
-		key = resolveKey(key, s.proxyPath)
-
-		token := strings.Split(key, "/")[0]
-		filename := sanitize(strings.Split(key, "/")[1])
-
-		requested = append(requested, archivedFile{token, filename, strings.Split(key, "/")[1]})
+	requested, err := parseArchiveKeys(vars["files"], s.proxyPath)
+	if err != nil {
+		s.logger.Printf("Invalid archive key list: %s", err.Error())
+		http.Error(w, "Invalid file list.", http.StatusBadRequest)
+		return
 	}
 
 	archived, err := s.prepareArchive(r.Context(), requested)
@@ -1335,16 +1418,11 @@ func (s *Server) tarGzHandler(w http.ResponseWriter, r *http.Request) {
 func (s *Server) tarHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 
-	files := vars["files"]
-
-	var requested []archivedFile
-	for _, key := range strings.Split(files, ",") {
-		key = resolveKey(key, s.proxyPath)
-
-		token := strings.Split(key, "/")[0]
-		filename := strings.Split(key, "/")[1]
-
-		requested = append(requested, archivedFile{token, filename, filename})
+	requested, err := parseArchiveKeys(vars["files"], s.proxyPath)
+	if err != nil {
+		s.logger.Printf("Invalid archive key list: %s", err.Error())
+		http.Error(w, "Invalid file list.", http.StatusBadRequest)
+		return
 	}
 
 	archived, err := s.prepareArchive(r.Context(), requested)
@@ -1481,20 +1559,6 @@ func (s *Server) getHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var disposition string
-	if action == "inline" {
-		disposition = "inline"
-		/*
-			metadata.ContentType is unable to determine the type of the content,
-			So add text/plain in this case to fix XSS related issues/
-		*/
-		if strings.TrimSpace(contentType) == "" {
-			contentType = "text/plain; charset=utf-8"
-		}
-	} else {
-		disposition = "attachment"
-	}
-
 	password := r.Header.Get("X-Decrypt-Password")
 	reader, err = attachDecryptionReader(reader, password)
 	if err != nil {
@@ -1513,18 +1577,42 @@ func (s *Server) getHandler(w http.ResponseWriter, r *http.Request) {
 	metadata = downloads[0].metadata
 	unlock()
 
-	remainingDownloads, remainingDays := metadata.remainingLimitHeaderValues()
-
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`%s; filename="%s"`, disposition, filename))
-	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Remaining-Downloads", remainingDownloads)
-	w.Header().Set("X-Remaining-Days", remainingDays)
-
 	if metadata.Encrypted && len(password) > 0 {
 		contentType = metadata.DecryptedContentType
 		contentLength = uint64(metadata.ContentLength)
 	}
+
+	// The disposition is decided on the content type the response will
+	// actually carry, including the original type of a decrypted file.
+	var disposition string
+	switch {
+	case action != "inline":
+		disposition = "attachment"
+	case strings.Contains(contentType, "svg"):
+		// SVG documents can carry active content (script elements, event
+		// handler attributes) that runs in this site's origin when a
+		// browser navigates to them directly, and the HTML sanitizer
+		// used for the other inline types does not reliably neutralize
+		// it, so inline SVG requests get an attachment instead.
+		disposition = "attachment"
+	default:
+		disposition = "inline"
+		/*
+			metadata.ContentType is unable to determine the type of the content,
+			So add text/plain in this case to fix XSS related issues/
+		*/
+		if strings.TrimSpace(contentType) == "" {
+			contentType = "text/plain; charset=utf-8"
+		}
+	}
+
+	remainingDownloads, remainingDays := metadata.remainingLimitHeaderValues()
+
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`%s; filename="%s"`, disposition, dispositionFilename(filename)))
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Remaining-Downloads", remainingDownloads)
+	w.Header().Set("X-Remaining-Days", remainingDays)
 
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Length", strconv.FormatUint(contentLength, 10))
@@ -1549,6 +1637,30 @@ func commonHeader(w http.ResponseWriter, filename string) {
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
 	w.Header().Set("Connection", "close")
 	w.Header().Set("Cache-Control", "no-store")
+}
+
+// dispositionFilename makes a filename safe to embed in the quoted
+// filename= parameter of a Content-Disposition header: the filename comes
+// from the request URL and can contain characters that would end the quoted
+// string and inject further parameters, or be smuggled into the response.
+func dispositionFilename(name string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r < 0x20 || r == 0x7f:
+			return -1
+		case r == '"' || r == '\\':
+			return '_'
+		default:
+			return r
+		}
+	}, name)
+}
+
+// requestTooLarge reports whether err is the error http.MaxBytesReader
+// produces when a request body exceeds its limit.
+func requestTooLarge(err error) bool {
+	var maxBytesErr *http.MaxBytesError
+	return errors.As(err, &maxBytesErr)
 }
 
 // RedirectHandler handles redirect
@@ -1592,6 +1704,9 @@ func LoveHandler(h http.Handler) http.HandlerFunc {
 		w.Header().Set("x-made-with", "<3 by DutchCoders")
 		w.Header().Set("x-served-by", "Proudly served by DutchCoders")
 		w.Header().Set("server", "Transfer.sh HTTP Server")
+		// Uploaded files are served with the content type they were
+		// uploaded with; forbid browsers from sniffing a different one.
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		h.ServeHTTP(w, r)
 	}
 }
@@ -1631,7 +1746,7 @@ func (s *Server) basicAuthHandler(h http.Handler) http.HandlerFunc {
 
 		var authorized bool
 		if s.authIPFilter != nil {
-			remoteIP := realip.FromRequest(r)
+			remoteIP := remoteIPForRequest(r, s.authIPFilterOptions != nil && s.authIPFilterOptions.TrustProxy)
 			authorized = s.authIPFilter.Allowed(remoteIP)
 		}
 
@@ -1641,7 +1756,13 @@ func (s *Server) basicAuthHandler(h http.Handler) http.HandlerFunc {
 			return
 		}
 
-		if !authorized && username == s.authUser && password == s.authPass {
+		// Empty credentials must never match: when only an htpasswd file
+		// is configured, authUser and authPass are both empty, and a
+		// client sending an "empty:empty" Basic credential would
+		// otherwise be authorized without knowing any password.
+		if !authorized && s.authUser != "" && s.authPass != "" &&
+			subtle.ConstantTimeCompare([]byte(username), []byte(s.authUser)) == 1 &&
+			subtle.ConstantTimeCompare([]byte(password), []byte(s.authPass)) == 1 {
 			authorized = true
 		}
 

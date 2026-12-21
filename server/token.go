@@ -25,6 +25,7 @@ THE SOFTWARE.
 package server
 
 import (
+	cryptoRand "crypto/rand"
 	"strings"
 )
 
@@ -33,14 +34,44 @@ const (
 	SYMBOLS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 )
 
-// generate a token
+// maxRandomByte is the largest random byte that maps uniformly onto SYMBOLS.
+// 256 is not a multiple of len(SYMBOLS), so bytes at or above this value are
+// redrawn instead of being folded with a modulo, which would favor the first
+// characters of the alphabet.
+const maxRandomByte = 256 - (256 % len(SYMBOLS))
+
+// token generates a token of the given length from the cryptographic random
+// number generator. Upload and deletion tokens guard access to uploaded
+// files, so they must be unpredictable, and they are generated from handler
+// goroutines, so they must not share any state.
 func token(length int) string {
+	if length <= 0 {
+		return ""
+	}
+
 	var builder strings.Builder
 	builder.Grow(length)
-	
-	for i := 0; i < length; i++ {
-		x := theRand.Intn(len(SYMBOLS) - 1)
-		builder.WriteByte(SYMBOLS[x])
+
+	// Read in chunks and redraw the biased tail bytes. One chunk of twice
+	// the wanted length is almost always enough (every byte is accepted with
+	// a ~97% chance), and the loop refills if it is not.
+	buf := make([]byte, 2*length)
+	for builder.Len() < length {
+		if _, err := cryptoRand.Read(buf); err != nil {
+			// crypto/rand does not fail in practice; a failure here means
+			// the system entropy source is broken and no token can be
+			// trusted, so stop rather than serve weak ones.
+			panic("cannot read cryptographic random bytes")
+		}
+		for _, b := range buf {
+			if int(b) >= maxRandomByte {
+				continue
+			}
+			builder.WriteByte(SYMBOLS[int(b)%len(SYMBOLS)])
+			if builder.Len() == length {
+				break
+			}
+		}
 	}
 
 	return builder.String()

@@ -45,14 +45,28 @@ func (s *Server) virusTotalHandler(w http.ResponseWriter, r *http.Request) {
 
 	vt, err := virustotal.NewVirusTotal(s.VirusTotalKey)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		s.logger.Printf("VirusTotal client error: %s", err.Error())
+		http.Error(w, "Could not initialize VirusTotal", http.StatusInternalServerError)
+		return
+	}
+
+	if s.maxUploadSize > 0 {
+		// Enforce the size limit while the body is read instead of
+		// letting an oversized upload be streamed to the API.
+		r.Body = http.MaxBytesReader(w, r.Body, s.maxUploadSize)
 	}
 
 	reader := r.Body
 
 	result, err := vt.Scan(filename, reader)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		s.logger.Printf("VirusTotal scan error: %s", err.Error())
+		if requestTooLarge(err) {
+			http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "VirusTotal scan failed", http.StatusInternalServerError)
+		}
+		return
 	}
 
 	s.logger.Println(result)

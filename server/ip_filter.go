@@ -51,6 +51,9 @@ type ipFilter struct {
 	defaultAllowed bool
 	ips            map[string]bool
 	subnets        []*subnet
+	//trustProxy honors X-Forwarded-For / X-Real-Ip when resolving the
+	//client IP; see remoteIPForRequest
+	trustProxy bool
 }
 
 type subnet struct {
@@ -67,6 +70,7 @@ func newIPFilter(opts *IPFilterOptions) *ipFilter {
 	f := &ipFilter{
 		ips:            map[string]bool{},
 		defaultAllowed: !opts.BlockByDefault,
+		trustProxy:     opts.TrustProxy,
 	}
 	for _, ip := range opts.BlockedIPs {
 		f.BlockIP(ip)
@@ -197,7 +201,7 @@ type ipFilterMiddleware struct {
 }
 
 func (m *ipFilterMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	remoteIP := realip.FromRequest(r)
+	remoteIP := remoteIPForRequest(r, m.trustProxy)
 
 	if !m.Allowed(remoteIP) {
 		//show simple forbidden text
@@ -207,4 +211,21 @@ func (m *ipFilterMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	//success!
 	m.next.ServeHTTP(w, r)
+}
+
+// remoteIPForRequest returns the IP address to apply IP filtering to. The
+// X-Forwarded-For and X-Real-Ip headers are only honored when the deployment
+// explicitly trusts its reverse proxy (IPFilterOptions.TrustProxy): anyone
+// connecting to the server directly can set those headers, so by default the
+// address of the connection itself is used instead.
+func remoteIPForRequest(r *http.Request, trustProxy bool) string {
+	if trustProxy {
+		return realip.FromRequest(r)
+	}
+
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
+	}
+
+	return r.RemoteAddr
 }

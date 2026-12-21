@@ -178,7 +178,7 @@ https://transfer.sh/1lDau/test.txt --> https://transfer.sh/inline/1lDau/test.txt
 Parameter | Description                                                                             | Value                         | Env                         
 --- |-----------------------------------------------------------------------------------------------|-------------------------------|-------------------------------|
 listener | port to use for http (:80)                                                               |                               | LISTENER                      |
-profile-listener | port to use for profiler (:6060)                                                 |                               | PROFILE_LISTENER              |
+profile-listener | port to use for profiler (127.0.0.1:6060; set :6060 to listen on all interfaces)  |                               | PROFILE_LISTENER              |
 force-https | redirect to https                                                                     | false                         | FORCE_HTTPS                   |
 tls-listener | port to use for https (:443)                                                         |                               | TLS_LISTENER                  |
 tls-listener-only | flag to enable tls listener only                                                |                               | TLS_LISTENER_ONLY             |
@@ -191,6 +191,7 @@ http-auth-ip-whitelist | comma separated list of allowed ips to upload without a
 virustotal-key | VirusTotal API key                                                                 |                               | VIRUSTOTAL_KEY                |
 ip-whitelist | comma separated list of ips allowed to connect to the service                        |                               | IP_WHITELIST                  |
 ip-blacklist | comma separated list of ips not allowed to connect to the service                    |                               | IP_BLACKLIST                  |
+trust-proxy | resolve client ips from X-Forwarded-For / X-Real-Ip for ip-whitelist and ip-blacklist; only enable when behind a reverse proxy that sets those headers | false                         | TRUST_PROXY                   |
 temp-path | path to temp folder                                                                     | system temp                   | TEMP_PATH                     |
 web-path | path to static web files (for development or custom front end)                           |                               | WEB_PATH                      |
 proxy-path | path prefix when service is run behind a proxy (a `/` prefix will be trimmed)          |                               | PROXY_PATH                    |

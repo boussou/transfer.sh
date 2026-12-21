@@ -14,11 +14,18 @@ RUN go mod download
 COPY . .
 
 # build & install server
-RUN CGO_ENABLED=0 go build -tags netgo -ldflags "-X github.com/dutchcoders/transfer.sh/cmd.Version=$(git describe --tags) -a -s -w -extldflags '-static'" -o /go/bin/transfersh
+# VERSION is passed from the host (git describe or the CI workflow) via
+# --build-arg, since the build context has no .git directory (excluded by
+# .dockerignore)
+ARG VERSION
+RUN V="${VERSION:-$(git describe --tags 2>/dev/null || echo 0.0.0)}" && \
+    CGO_ENABLED=0 go build -tags netgo -ldflags "-X github.com/dutchcoders/transfer.sh/cmd.Version=$V -a -s -w -extldflags '-static'" -o /go/bin/transfersh
 
+# The server runs as this unprivileged user by default; override RUNAS (and
+# PUID/PGID) to pick a different identity.
 ARG PUID=5000 \
     PGID=5000 \
-    RUNAS
+    RUNAS=transfersh
 
 RUN mkdir -p /tmp/useradd /tmp/empty && \
     if [ ! -z "$RUNAS" ]; then \
@@ -29,7 +36,7 @@ RUN mkdir -p /tmp/useradd /tmp/empty && \
 
 FROM scratch AS final
 LABEL maintainer="Andrea Spacca <andrea.spacca@gmail.com>"
-ARG RUNAS
+ARG RUNAS=transfersh
 
 COPY --from=build /etc/mime.types /etc/mime.types
 COPY --from=build /tmp/empty /tmp
